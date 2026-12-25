@@ -238,6 +238,19 @@
 
 <script>
 (() => {
+  // === 방문자·플레이 카운터 (실패해도 게임에 영향 없음) ===
+  function trackHit(path) {
+    try {
+      fetch('https://abacus.jasoncameron.dev/hit/my2466-games/' + path, { mode: 'cors', cache: 'no-store' }).catch(() => {});
+    } catch (e) {}
+  }
+  try {
+    if (!sessionStorage.getItem('as_counted')) {
+      sessionStorage.setItem('as_counted', '1');
+      trackHit('animal-stack-visits');
+    }
+  } catch (e) {}
+
   const canvas = document.getElementById('c');
   const ctx = canvas.getContext('2d');
   const wrap = document.getElementById('wrap');
@@ -533,6 +546,7 @@
 
   function startGame() {
     ensureAudio();
+    trackHit('animal-stack-plays');
     playTone(523.25, 0.1, 'triangle', 0.13);
     setTimeout(() => playTone(659.25, 0.14, 'triangle', 0.13), 80);
     totalPlays++;
