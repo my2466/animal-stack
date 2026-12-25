@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>동물 친구 쌓기</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    font-family: 'Jua', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #87dcff;
+    touch-action: manipulation;
+  }
+  #wrap {
+    position: relative;
+    width: 100%; height: 100%;
+    max-width: 540px;
+    margin: 0 auto;
+    overflow: hidden;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.12);
+  }
+  canvas {
+    display: block;
+    width: 100%; height: 100%;
+    touch-action: manipulation;
+  }
+  #hud {
+    position: absolute;
+    top: calc(14px + env(safe-area-inset-top));
+    left: 14px; right: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .pill {
+    background: rgba(255, 255, 255, 0.9);
+    border-radius: 999px;
+    padding: 8px 16px;
+    color: #3d315b;
+    font-size: 16px;
+    box-shadow: 0 4px 12px rgba(61, 49, 91, 0.14);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #scoreBox {
+    position: absolute;
+    top: calc(64px + env(safe-area-inset-top));
+    left: 0; right: 0;
+    text-align: center;
+    pointer-events: none;
+    z-index: 10;
+  }
+  #score {
+    font-size: 62px;
+    line-height: 1;
+    color: #ffffff;
+    text-shadow: 0 4px 0 rgba(61, 49, 91, 0.25), 0 8px 20px rgba(61, 49, 91, 0.18);
+  }
+  #badge {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.92);
+    color: #ff6b81;
+    font-size: 15px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+    opacity: 0;
+    transform: translateY(-6px) scale(0.9);
+    transition: all 0.22s cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+  #badge.show {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  #soundBtn {
+    pointer-events: auto;
+    border: none;
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.92);
+    color: #3d315b;
+    font-size: 20px;
+    box-shadow: 0 4px 12px rgba(61, 49, 91, 0.14);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #soundBtn:active { transform: scale(0.92); }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 20px calc(28px + env(safe-area-inset-bottom));
+    text-align: center;
+    z-index: 20;
+    background: linear-gradient(180deg, rgba(135, 220, 255, 0.22), rgba(255, 240, 200, 0.35));
+    transition: opacity 0.25s ease;
+  }
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .card {
+    width: 100%;
+    max-width: 340px;
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 28px;
+    padding: 26px 22px 24px;
+    box-shadow: 0 14px 36px rgba(61, 49, 91, 0.2);
+  }
+  .title {
+    margin: 0;
+    font-size: 36px;
+    color: #3d315b;
+    letter-spacing: -0.5px;
+  }
+  .sub {
+    margin: 10px 0 18px;
+    font-size: 16px;
+    line-height: 1.5;
+    color: #6c5b8c;
+  }
+  .stats-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .stat-chip {
+    flex: 1;
+    background: #fff5f7;
+    border-radius: 16px;
+    padding: 10px 8px;
+  }
+  .stat-label { font-size: 12px; color: #8c7ca8; }
+  .stat-val { font-size: 22px; color: #ff6b81; margin-top: 2px; }
+  .btn-main {
+    width: 100%;
+    min-height: 56px;
+    border: none;
+    border-radius: 20px;
+    background: linear-gradient(180deg, #ff8fa3 0%, #ff5c77 100%);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 23px;
+    box-shadow: 0 6px 0 #d9415d, 0 10px 20px rgba(255, 92, 119, 0.35);
+    cursor: pointer;
+    transition: transform 0.08s ease;
+  }
+  .btn-main:active {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 #d9415d;
+  }
+  #tipText {
+    position: absolute;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    left: 0; right: 0;
+    text-align: center;
+    font-size: 16px;
+    color: #ffffff;
+    text-shadow: 0 2px 8px rgba(61, 49, 91, 0.35);
+    pointer-events: none;
+    z-index: 9;
+  }
+  #albumRow {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    font-size: 24px;
+    margin-bottom: 14px;
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+
+  <div id="hud">
+    <div style="display:flex; gap:8px;">
+      <div class="pill">👑 <span id="bestVal">0</span>층</div>
+      <div class="pill">⭐ <span id="starVal">0</span></div>
+    </div>
+    <button id="soundBtn" aria-label="소리 켜고 끄기">🔊</button>
+  </div>
+
+  <div id="scoreBox" style="display:none;">
+    <div id="score">0</div>
+    <div id="badge">딱 맞았어요! ⭐</div>
+  </div>
+
+  <div id="tipText">화면을 톡 눌러 동물 친구를 쌓아 보세요!</div>
+
+  <div id="startOverlay" class="overlay">
+    <div class="card">
+      <div id="albumRow">🐻🐰🐥🐼🦊</div>
+      <h1 class="title">동물 친구 쌓기</h1>
+      <p class="sub">화면을 톡! 눌러서<br>동물 친구들을 높이높이 쌓아 주세요!</p>
+      <div class="stats-row">
+        <div class="stat-chip">
+          <div class="stat-label">최고 기록</div>
+          <div class="stat-val" id="startBest">0층</div>
+        </div>
+        <div class="stat-chip">
+          <div class="stat-label">모은 별</div>
+          <div class="stat-val" id="startStars">0개</div>
+        </div>
+      </div>
+      <button class="btn-main" id="startBtn">놀이 시작! ▶</button>
+    </div>
+  </div>
+
+  <div id="endOverlay" class="overlay hidden">
+    <div class="card">
+      <div id="endEmoji" style="font-size:48px; margin-bottom:6px;">🎉</div>
+      <h2 class="title" id="endTitle" style="font-size:32px;">우와, 최고예요!</h2>
+      <p class="sub" id="endMsg">동물 친구들을 0층까지 쌓았어요!</p>
+      <div class="stats-row">
+        <div class="stat-chip">
+          <div class="stat-label">이번 층수</div>
+          <div class="stat-val" id="endScore">0층</div>
+        </div>
+        <div class="stat-chip">
+          <div class="stat-label">최고 기록</div>
+          <div class="stat-val" id="endBest">0층</div>
+        </div>
+      </div>
+      <button class="btn-main" id="retryBtn">한 번 더! 🔁</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const wrap = document.getElementById('wrap');
+
+  const bestValEl = document.getElementById('bestVal');
+  const starValEl = document.getElementById('starVal');
+  const startBestEl = document.getElementById('startBest');
+  const startStarsEl = document.getElementById('startStars');
+  const scoreBox = document.getElementById('scoreBox');
+  const scoreEl = document.getElementById('score');
+  const badgeEl = document.getElementById('badge');
+  const tipText = document.getElementById('tipText');
+  const startOverlay = document.getElementById('startOverlay');
+  const endOverlay = document.getElementById('endOverlay');
+  const endEmoji = document.getElementById('endEmoji');
+  const endTitle = document.getElementById('endTitle');
+  const endMsg = document.getElementById('endMsg');
+  const endScore = document.getElementById('endScore');
+  const endBest = document.getElementById('endBest');
+  const startBtn = document.getElementById('startBtn');
+  const retryBtn = document.getElementById('retryBtn');
+  const soundBtn = document.getElementById('soundBtn');
+
+  // Saved state (separate localStorage keys)
+  let bestScore = parseInt(localStorage.getItem('animal_stack_best') || '0', 10);
+  let totalPlays = parseInt(localStorage.getItem('animal_stack_plays') || '0', 10);
+  let totalStars = parseInt(localStorage.getItem('animal_stack_stars') || '0', 10);
+
+  function syncHud() {
+    bestValEl.textContent = bestScore;
+    starValEl.textContent = totalStars;
+    startBestEl.textContent = bestScore + '층';
+    startStarsEl.textContent = totalStars + '개';
+  }
+  syncHud();
+
+  // Audio (safe guard for AudioContext)
+  let audioOn = true;
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioOn) return null;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (e) { return null; }
+  }
+  function playTone(freq, dur, type = 'sine', vol = 0.14, slide = 0) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(60, freq + slide), now + dur);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.start(now); osc.stop(now + dur + 0.02);
+  }
+  function playLandSound(isPerfect, combo) {
+    if (isPerfect) {
+      const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+      const f = scale[Math.min(combo, scale.length - 1)];
+      playTone(f, 0.18, 'triangle', 0.16, 40);
+      setTimeout(() => playTone(f * 1.25, 0.22, 'sine', 0.12, 60), 65);
+    } else {
+      playTone(300, 0.1, 'triangle', 0.12, 70);
+    }
+  }
+  function playEndSound() {
+    playTone(392, 0.16, 'triangle', 0.13);
+    setTimeout(() => playTone(329.6, 0.2, 'triangle', 0.12), 110);
+    setTimeout(() => playTone(261.6, 0.28, 'sine', 0.12), 220);
+  }
+  soundBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audioOn = !audioOn;
+    soundBtn.textContent = audioOn ? '🔊' : '🔇';
+    if (audioOn) playTone(660, 0.1, 'sine', 0.1);
+  });
+
+  // Cute 3D character sprites (bundled in the same folder)
+  const SPRITE_FILES = ['bear.png', 'rabbit.png', 'chick.png', 'panda.png'];
+  const sprites = {};
+  for (const fn of SPRITE_FILES) {
+    const img = new Image();
+    img.src = fn;
+    sprites[fn] = img;
+  }
+
+  // Cute animals catalog
+  const ANIMALS = [
+    { name: '곰돌이', body: '#d8a47f', belly: '#f4dcc7', ear: '#b87d56', cheek: '#ff9aa2', kind: 'bear',   sprite: 'bear.png' },
+    { name: '토끼',   body: '#ffd6e0', belly: '#fff1f5', ear: '#ff9ebb', cheek: '#ff758f', kind: 'rabbit', sprite: 'rabbit.png' },
+    { name: '병아리', body: '#ffe66d', belly: '#fff6b8', ear: '#ffa931', cheek: '#ff8fab', kind: 'chick',  sprite: 'chick.png' },
+    { name: '판다',   body: '#ffffff', belly: '#eef2f5', ear: '#2d3142', cheek: '#ff9aa2', kind: 'panda',  sprite: 'panda.png' }
+  ];
+
+  // Layout
+  let W = 390, H = 760, DPR = 1;
+  const BLOCK_H = 54;
+  function resize() {
+    const r = wrap.getBoundingClientRect();
+    W = Math.max(280, r.width);
+    H = Math.max(480, r.height);
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Game state
+  let mode = 'idle'; // idle | play | over
+  let blocks = [];
+  let moving = null;
+  let fallingPieces = [];
+  let particles = [];
+  let clouds = [];
+  let cameraY = 0;
+  let targetCameraY = 0;
+  let score = 0;
+  let combo = 0;
+  let badgeTimer = 0;
+  let baseWidth = 210;
+  let shake = 0;
+
+  function initClouds() {
+    clouds = [];
+    for (let i = 0; i < 6; i++) {
+      clouds.push({
+        x: Math.random() * W,
+        y: Math.random() * H * 0.72,
+        s: 0.65 + Math.random() * 0.75,
+        v: 8 + Math.random() * 14
+      });
+    }
+  }
+  initClouds();
+
+  function groundY() {
+    return H - 120;
+  }
+
+  function resetWorld() {
+    baseWidth = Math.min(220, Math.round(W * 0.58));
+    blocks = [{
+      x: (W - baseWidth) / 2,
+      y: groundY() - BLOCK_H,
+      w: baseWidth,
+      h: BLOCK_H,
+      animal: ANIMALS[0],
+      bounce: 0,
+      wink: false
+    }];
+    fallingPieces = [];
+    particles = [];
+    score = 0;
+    combo = 0;
+    cameraY = 0;
+    targetCameraY = 0;
+    shake = 0;
+    scoreEl.textContent = '0';
+    spawnNext();
+  }
+
+  function spawnNext() {
+    const prev = blocks[blocks.length - 1];
+    const animal = ANIMALS[blocks.length % ANIMALS.length];
+    const fromLeft = blocks.length % 2 === 1;
+    const speed = Math.min(255, 118 + score * 5.2);
+    moving = {
+      x: fromLeft ? -prev.w * 0.5 : W - prev.w * 0.5,
+      y: prev.y - BLOCK_H,
+      w: prev.w,
+      h: BLOCK_H,
+      dir: fromLeft ? 1 : -1,
+      speed,
+      animal,
+      wink: false
+    };
+  }
+
+  function showBadge(text, color = '#ff6b81') {
+    badgeEl.textContent = text;
+    badgeEl.style.color = color;
+    badgeEl.classList.add('show');
+    badgeTimer = 1.1;
+  }
+
+  function burstStars(cx, cy, count = 12, colors = ['#ffe66d', '#ff8fab', '#7bdff2', '#b2f7ef', '#ffffff']) {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const sp = 75 + Math.random() * 140;
+      particles.push({
+        x: cx, y: cy,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 45,
+        r: 4 + Math.random() * 5,
+        color: colors[i % colors.length],
+        life: 0.65 + Math.random() * 0.35,
+        maxLife: 1.0,
+        shape: i % 3 === 0 ? 'heart' : 'star'
+      });
+    }
+  }
+
+  function dropBlock() {
+    if (mode !== 'play' || !moving) return;
+    const prev = blocks[blocks.length - 1];
+    const diff = moving.x - prev.x;
+    const absDiff = Math.abs(diff);
+
+    // Kid-friendly generous PERFECT snap threshold
+    const snap = Math.max(11, Math.min(18, prev.w * 0.08));
+
+    if (absDiff <= snap) {
+      // PERFECT!
+      combo++;
+      let newW = prev.w;
+      let newX = prev.x;
+      if (combo >= 2 && newW < baseWidth) {
+        const grow = Math.min(18, baseWidth - newW);
+        newW += grow;
+        newX = Math.max(8, Math.min(W - newW - 8, prev.x - grow / 2));
+      }
+      blocks.push({
+        x: newX, y: moving.y, w: newW, h: BLOCK_H,
+        animal: moving.animal, bounce: 1, wink: true
+      });
+      score++;
+      totalStars++;
+      localStorage.setItem('animal_stack_stars', String(totalStars));
+      syncHud();
+      playLandSound(true, combo);
+      burstStars(newX + newW / 2, moving.y + BLOCK_H / 2, combo >= 2 ? 18 : 12);
+      showBadge(combo >= 2 ? `연속 ${combo}번! 쑥 커졌어요! ⭐` : '딱 맞았어요! ⭐', '#ff8c00');
+      shake = 0.14;
+    } else if (absDiff >= prev.w) {
+      // Completely missed -> cute tumble down
+      fallingPieces.push({
+        x: moving.x, y: moving.y, w: moving.w, h: BLOCK_H,
+        vx: moving.dir * 60, vy: -80, rot: 0, vr: moving.dir * 2.5,
+        animal: moving.animal
+      });
+      moving = null;
+      endGame();
+      return;
+    } else {
+      // Partial overlap
+      combo = 0;
+      const overlapX = Math.max(prev.x, moving.x);
+      const overlapW = Math.min(prev.x + prev.w, moving.x + moving.w) - overlapX;
+      blocks.push({
+        x: overlapX, y: moving.y, w: overlapW, h: BLOCK_H,
+        animal: moving.animal, bounce: 0.75, wink: false
+      });
+
+      // Cut off piece tumbles away
+      const cutW = moving.w - overlapW;
+      const cutX = diff < 0 ? moving.x : overlapX + overlapW;
+      fallingPieces.push({
+        x: cutX, y: moving.y, w: cutW, h: BLOCK_H,
+        vx: diff < 0 ? -90 : 90, vy: -50, rot: 0, vr: diff < 0 ? -3.2 : 3.2,
+        animal: moving.animal, isCut: true
+      });
+      score++;
+      playLandSound(false, 0);
+      burstStars(overlapX + overlapW / 2, moving.y + BLOCK_H / 2, 6, ['#ffffff', '#ffe66d']);
+      if (score % 5 === 0) showBadge(`우와! 벌써 ${score}층이에요! 🎉`, '#5c6bc0');
+    }
+
+    scoreEl.textContent = String(score);
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem('animal_stack_best', String(bestScore));
+      syncHud();
+    }
+
+    // Update camera smoothly so tower stays comfy
+    const topScreenY = blocks[blocks.length - 1].y + targetCameraY;
+    if (topScreenY < H * 0.42) {
+      targetCameraY += BLOCK_H;
+    }
+    spawnNext();
+  }
+
+  function startGame() {
+    ensureAudio();
+    playTone(523.25, 0.1, 'triangle', 0.13);
+    setTimeout(() => playTone(659.25, 0.14, 'triangle', 0.13), 80);
+    totalPlays++;
+    localStorage.setItem('animal_stack_plays', String(totalPlays));
+    resetWorld();
+    mode = 'play';
+    startOverlay.classList.add('hidden');
+    endOverlay.classList.add('hidden');
+    scoreBox.style.display = 'block';
+    tipText.style.display = 'block';
+    tipText.textContent = '화면을 톡 눌러 동물 친구를 쌓아 보세요!';
+  }
+
+  function endGame() {
+    mode = 'over';
+    playEndSound();
+    scoreBox.style.display = 'none';
+    tipText.style.display = 'none';
+    endScore.textContent = score + '층';
+    endBest.textContent = bestScore + '층';
+    if (score >= 20) {
+      endEmoji.textContent = '🌈';
+      endTitle.textContent = '우와! 무지개 고수!';
+      endMsg.textContent = `동물 친구들을 ${score}층까지 쌓았어요!`;
+    } else if (score >= 10) {
+      endEmoji.textContent = '🏆';
+      endTitle.textContent = '정말 대단해요!';
+      endMsg.textContent = `동물 친구들이 ${score}층에서 기뻐해요!`;
+    } else if (score >= 5) {
+      endEmoji.textContent = '🎉';
+      endTitle.textContent = '멋지게 쌓았어요!';
+      endMsg.textContent = `다음엔 ${score + 3}층에 도전해 볼까요?`;
+    } else {
+      endEmoji.textContent = '🐣';
+      endTitle.textContent = '괜찮아요! 잘했어요!';
+      endMsg.textContent = '살짝 더 일찍 톡 눌러 보면 딱 맞아요!';
+    }
+    setTimeout(() => {
+      endOverlay.classList.remove('hidden');
+    }, 320);
+  }
+
+  startBtn.addEventListener('click', (e) => { e.stopPropagation(); startGame(); });
+  retryBtn.addEventListener('click', (e) => { e.stopPropagation(); startGame(); });
+
+  wrap.addEventListener('pointerdown', (e) => {
+    if (e.target === soundBtn || e.target === startBtn || e.target === retryBtn) return;
+    if (mode === 'play') dropBlock();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      if (mode === 'play') dropBlock();
+      else startGame();
+    }
+  });
+
+  // Drawing helpers
+  function roundRect(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawSky() {
+    const t = Math.min(1, score / 28);
+    const topCols = [
+      [130, 218, 255],
+      [255, 198, 217],
+      [152, 160, 255],
+      [48, 52, 128]
+    ];
+    const botCols = [
+      [226, 250, 255],
+      [255, 240, 200],
+      [255, 209, 232],
+      [115, 102, 194]
+    ];
+    function lerpCol(arr, p) {
+      const idx = Math.min(arr.length - 2, Math.floor(p * (arr.length - 1)));
+      const local = p * (arr.length - 1) - idx;
+      const a = arr[idx], b = arr[idx + 1];
+      return `rgb(${Math.round(a[0]+(b[0]-a[0])*local)},${Math.round(a[1]+(b[1]-a[1])*local)},${Math.round(a[2]+(b[2]-a[2])*local)})`;
+    }
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, lerpCol(topCols, t));
+    g.addColorStop(1, lerpCol(botCols, t));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // Stars at higher levels
+    if (score >= 12) {
+      const alpha = Math.min(0.9, (score - 12) / 14);
+      ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+      for (let i = 0; i < 24; i++) {
+        const sx = (i * 97 + 31) % W;
+        const sy = (i * 61 + 19) % (H * 0.65);
+        const sr = 1.4 + (i % 3) * 0.8;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Soft clouds
+    ctx.fillStyle = score >= 20 ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.78)';
+    for (const c of clouds) {
+      const r = 20 * c.s;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+      ctx.arc(c.x + r * 0.9, c.y - r * 0.25, r * 0.85, 0, Math.PI * 2);
+      ctx.arc(c.x + r * 1.7, c.y, r * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Green hills anchored to ground
+    const gy = groundY() + cameraY;
+    if (gy < H + 160) {
+      ctx.fillStyle = '#8de097';
+      ctx.beginPath();
+      ctx.ellipse(W * 0.25, gy + 45, W * 0.6, 85, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#73d485';
+      ctx.beginPath();
+      ctx.ellipse(W * 0.8, gy + 55, W * 0.55, 95, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#5cc474';
+      ctx.fillRect(0, gy - 6, W, H - gy + 200);
+      // Cute flower dots
+      ctx.fillStyle = '#fff59d';
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.arc(36 + i * ((W - 72) / 5), gy + 24 + (i % 2) * 14, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawAnimalBlock(b) {
+    const { x, y, w, h, animal } = b;
+    const bounce = b.bounce || 0;
+    const scaleY = 1 - Math.sin(bounce * Math.PI) * 0.14;
+    const scaleX = 1 + Math.sin(bounce * Math.PI) * 0.08;
+
+    ctx.save();
+    ctx.translate(x + w / 2, y + h);
+    ctx.scale(scaleX, scaleY);
+    const lx = -w / 2;
+    const ly = -h;
+
+    // Draw real 3D kawaii character sprite centered!
+    const sp = animal.sprite ? sprites[animal.sprite] : null;
+    if (!b.isCut && sp && sp.complete && sp.naturalWidth > 0) {
+      const targetH = h * 1.48;
+      const ratio = sp.naturalWidth / sp.naturalHeight;
+      let drawW = targetH * ratio;
+      let drawH = targetH;
+      const maxW = Math.max(w * 1.08, 60);
+      if (drawW > maxW) {
+        drawW = maxW;
+        drawH = drawW / ratio;
+      }
+      // Subtle cushion shadow underneath so stacking width is super clear
+      roundRect(lx, ly + h - 10, w, 10, 5);
+      ctx.fillStyle = animal.body;
+      ctx.globalAlpha = 0.85;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.drawImage(sp, -drawW / 2, -drawH + 6, drawW, drawH);
+      ctx.restore();
+      return;
+    }
+
+    // Ears (fallback only if wide enough and sprite not loaded)
+    if (!b.isCut && w >= 46) {
+      ctx.fillStyle = animal.ear;
+      if (animal.kind === 'rabbit') {
+        roundRect(lx + w * 0.22 - 7, ly - 18, 14, 24, 7); ctx.fill();
+        roundRect(lx + w * 0.78 - 7, ly - 18, 14, 24, 7); ctx.fill();
+      } else if (animal.kind === 'fox' || animal.kind === 'cat') {
+        ctx.beginPath();
+        ctx.moveTo(lx + w * 0.14, ly + 8);
+        ctx.lineTo(lx + w * 0.22, ly - 12);
+        ctx.lineTo(lx + w * 0.34, ly + 4);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(lx + w * 0.66, ly + 4);
+        ctx.lineTo(lx + w * 0.78, ly - 12);
+        ctx.lineTo(lx + w * 0.86, ly + 8);
+        ctx.fill();
+      } else if (animal.kind === 'bear' || animal.kind === 'panda' || animal.kind === 'pig') {
+        ctx.beginPath(); ctx.arc(lx + 16, ly + 2, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(lx + w - 16, ly + 2, 10, 0, Math.PI * 2); ctx.fill();
+      } else if (animal.kind === 'frog') {
+        ctx.fillStyle = animal.body;
+        ctx.beginPath(); ctx.arc(lx + 18, ly, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(lx + w - 18, ly, 11, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Main rounded body fallback (and cut-off pieces)
+    roundRect(lx, ly, w, h, 16);
+    ctx.fillStyle = animal.body;
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(61,49,91,0.12)';
+    ctx.stroke();
+
+    // Soft highlight strip
+    roundRect(lx + 8, ly + 4, Math.max(8, w - 16), 9, 5);
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    ctx.fill();
+
+    // Cute face (if wide enough)
+    if (!b.isCut && w >= 42) {
+      const cy = ly + h * 0.56;
+      const eyeGap = Math.min(24, w * 0.2);
+
+      // Panda patches
+      if (animal.kind === 'panda') {
+        ctx.fillStyle = '#2d3142';
+        ctx.beginPath(); ctx.ellipse(-eyeGap, cy - 4, 9, 7, -0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(eyeGap, cy - 4, 9, 7, 0.2, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Cheeks
+      ctx.fillStyle = animal.cheek;
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath(); ctx.ellipse(-eyeGap - 8, cy + 5, 7, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(eyeGap + 8, cy + 5, 7, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Eyes
+      ctx.fillStyle = animal.kind === 'panda' ? '#ffffff' : '#2d3142';
+      ctx.beginPath(); ctx.arc(-eyeGap, cy - 4, 4, 0, Math.PI * 2); ctx.fill();
+      if (b.wink) {
+        ctx.strokeStyle = animal.kind === 'panda' ? '#ffffff' : '#2d3142';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(eyeGap, cy - 3, 4.5, Math.PI, 0);
+        ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.arc(eyeGap, cy - 4, 4, 0, Math.PI * 2); ctx.fill();
+      }
+      // Eye sparkles
+      if (animal.kind !== 'panda') {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(-eyeGap - 1.3, cy - 5.3, 1.5, 0, Math.PI * 2); ctx.fill();
+        if (!b.wink) {
+          ctx.beginPath(); ctx.arc(eyeGap - 1.3, cy - 5.3, 1.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // Nose / Mouth
+      if (animal.kind === 'chick') {
+        ctx.fillStyle = '#ffa931';
+        ctx.beginPath();
+        ctx.moveTo(-6, cy + 1);
+        ctx.lineTo(6, cy + 1);
+        ctx.lineTo(0, cy + 9);
+        ctx.closePath();
+        ctx.fill();
+      } else if (animal.kind === 'pig') {
+        ctx.fillStyle = '#ff8fab';
+        ctx.beginPath(); ctx.ellipse(0, cy + 3, 10, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c9184a';
+        ctx.beginPath(); ctx.arc(-3.5, cy + 3, 1.6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(3.5, cy + 3, 1.6, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.strokeStyle = '#3d315b';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(-3.5, cy + 3, 3.5, 0.1, Math.PI - 0.1);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(3.5, cy + 3, 3.5, 0.1, Math.PI - 0.1);
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function drawParticle(p) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    if (p.shape === 'heart') {
+      const s = p.r;
+      ctx.beginPath();
+      ctx.moveTo(0, s * 0.4);
+      ctx.bezierCurveTo(-s, -s * 0.4, -s * 1.1, s * 0.8, 0, s * 1.3);
+      ctx.bezierCurveTo(s * 1.1, s * 0.8, s, -s * 0.4, 0, s * 0.4);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a = (i * 4 * Math.PI) / 5 - Math.PI / 2;
+        const px = Math.cos(a) * p.r * 1.3;
+        const py = Math.sin(a) * p.r * 1.3;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Loop
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    // Update clouds
+    for (const c of clouds) {
+      c.x += c.v * dt;
+      if (c.x > W + 80) c.x = -90;
+    }
+
+    // Smooth camera
+    cameraY += (targetCameraY - cameraY) * Math.min(1, dt * 8);
+
+    // Bounce decay
+    for (const b of blocks) {
+      if (b.bounce > 0) b.bounce = Math.max(0, b.bounce - dt * 4.5);
+    }
+
+    // Moving block
+    if (mode === 'play' && moving) {
+      moving.x += moving.dir * moving.speed * dt;
+      if (moving.x + moving.w > W - 6) {
+        moving.x = W - 6 - moving.w;
+        moving.dir = -1;
+      } else if (moving.x < 6) {
+        moving.x = 6;
+        moving.dir = 1;
+      }
+    }
+
+    // Falling pieces
+    for (let i = fallingPieces.length - 1; i >= 0; i--) {
+      const f = fallingPieces[i];
+      f.vy += 680 * dt;
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.rot += f.vr * dt;
+      if (f.y + cameraY > H + 160) fallingPieces.splice(i, 1);
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.vy += 260 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Badge timer
+    if (badgeTimer > 0) {
+      badgeTimer -= dt;
+      if (badgeTimer <= 0) badgeEl.classList.remove('show');
+    }
+
+    // Shake decay
+    if (shake > 0) shake = Math.max(0, shake - dt);
+
+    // Draw
+    ctx.save();
+    if (shake > 0) {
+      ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
+    }
+    drawSky();
+
+    ctx.save();
+    ctx.translate(0, cameraY);
+    for (const b of blocks) drawAnimalBlock(b);
+    if (moving) drawAnimalBlock(moving);
+    for (const f of fallingPieces) {
+      ctx.save();
+      ctx.translate(f.x + f.w / 2, f.y + f.h / 2);
+      ctx.rotate(f.rot);
+      drawAnimalBlock({ ...f, x: -f.w / 2, y: -f.h / 2 });
+      ctx.restore();
+    }
+    for (const p of particles) drawParticle(p);
+    ctx.restore();
+    ctx.restore();
+
+    requestAnimationFrame(loop);
+  }
+
+  resetWorld();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
